@@ -10,14 +10,16 @@ Uso:
     python -m pipeline_dsia entrenar                    # modelo sklearn → models/
     python -m pipeline_dsia predecir                    # precio de mañana + explicación → data/
     python -m pipeline_dsia consultar --provincia sevilla --carburante gasoleo_a
+    python -m pipeline_dsia web                         # API + página web en http://127.0.0.1:8000
     python -m pipeline_dsia <comando> --help            # opciones de cada comando
 
 Este módulo solo lee los argumentos y llama a la función de cada paso; la lógica
-está en los demás módulos (historico, modelo, predecir...). Así, en el Proyecto III
-la API podrá llamar a las mismas funciones sin pasar por la línea de comandos.
+está en los demás módulos (historico, modelo, predecir...). Así la API (api.py)
+llama a las mismas funciones sin pasar por la línea de comandos.
 """
 
 import argparse
+import os
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -237,7 +239,25 @@ def crear_parser() -> argparse.ArgumentParser:
                            help="número de estaciones más baratas que se listan (por defecto 5; 0 para no listar)")
     consultar.add_argument("--predicciones", type=Path, default=PREDICCIONES_POR_DEFECTO,
                            help=f"fichero de predicciones (por defecto {PREDICCIONES_POR_DEFECTO})")
+
+    web = comandos.add_parser(
+        "web", help="arranca la API y la página web (por defecto en http://127.0.0.1:8000)",
+        description="Arranca la API (FastAPI) y la página web con uvicorn. Documentación de la API en /docs.",
+    )
+    web.add_argument("--host", default="127.0.0.1",
+                     help="dirección en la que escucha (por defecto 127.0.0.1; en un servidor, 0.0.0.0)")
+    web.add_argument("--puerto", type=entero_positivo, default=int(os.environ.get("PORT", 8000)),
+                     help="puerto (por defecto la variable PORT o 8000)")
     return parser
+
+
+def ejecutar_web(host: str = "127.0.0.1", puerto: int = 8000) -> int:
+    """Arranca la API y la web. Se importa aquí para que el resto de comandos no necesiten uvicorn."""
+    import uvicorn
+
+    print(f"Web en http://{host}:{puerto} · API documentada en http://{host}:{puerto}/docs (Ctrl+C para parar)")
+    uvicorn.run("pipeline_dsia.api:app", host=host, port=puerto, access_log=False)
+    return 0
 
 
 def main(argv=None) -> int:
@@ -253,6 +273,8 @@ def main(argv=None) -> int:
                                       args.muestra_busqueda, args.sin_busqueda)
     if args.comando == "predecir":
         return ejecutar_prediccion(args.carpeta, args.modelos, args.salida)
+    if args.comando == "web":
+        return ejecutar_web(args.host, args.puerto)
     return ejecutar_consulta(args.provincia, args.municipio, args.rotulo, args.estacion,
                              args.carburante, args.top, args.predicciones)
 

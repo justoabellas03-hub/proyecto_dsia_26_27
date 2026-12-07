@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carburantes DSIA · Precio de mañana</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/estilos.css">
+</head>
+<body>
+
+<header class="cabecera">
+  <div class="marca">
+    <p class="marca-nombre">Carburantes DSIA</p>
+    <p class="marca-sub">Precio de mañana en las gasolineras de España</p>
+  </div>
+  <nav class="pestanas" role="tablist" aria-label="Secciones">
+    <button class="pestana activa" type="button" role="tab" aria-selected="true" data-vista="buscar">Buscar</button>
+    <button class="pestana" type="button" role="tab" aria-selected="false" data-vista="estacion">Estación</button>
+    <button class="pestana" type="button" role="tab" aria-selected="false" data-vista="estado">Modelo y estado</button>
+  </nav>
+  <button class="salud" id="salud" type="button" data-ir="estado" title="Estado del servicio">
+    <span class="punto" aria-hidden="true"></span><span id="salud-texto">Comprobando…</span>
+  </button>
+</header>
+
+<main>
+  <!-- ============ Buscar ============ -->
+  <section id="vista-buscar" class="vista activa" role="tabpanel">
+    <form id="form-buscar" class="filtros">
+      <label class="campo"><span>Provincia</span>
+        <select id="f-provincia"><option value="">Toda España</option></select></label>
+      <label class="campo"><span>Municipio</span>
+        <select id="f-municipio" disabled><option value="">Todos</option></select></label>
+      <label class="campo"><span>Carburante</span>
+        <select id="f-carburante"></select></label>
+      <label class="campo"><span>Marca</span>
+        <input id="f-rotulo" list="marcas" placeholder="Todas" autocomplete="off"><datalist id="marcas"></datalist></label>
+      <label class="campo campo-corto"><span>Mostrar</span>
+        <select id="f-top"><option>10</option><option selected>20</option><option>50</option></select></label>
+      <button class="boton" type="submit">Buscar</button>
+    </form>
+
+    <p class="aviso" id="buscar-aviso" role="status"></p>
+    <div id="resumen" class="tarjetas"></div>
+
+    <div class="dos-col">
+      <div class="panel">
+        <h2>Las más baratas mañana</h2>
+        <div class="tabla-envoltura">
+          <table class="tabla" id="tabla-resultados">
+            <thead><tr><th>Gasolinera</th><th>Municipio</th><th class="num">Hoy (€/l)</th><th class="num">Mañana (€/l)</th><th class="num">Cambio</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="nota">Pulsa una gasolinera para ver su histórico. La previsión de una estación es una media esperada.</p>
+      </div>
+      <aside class="panel panel-ia">
+        <h2>Explicación con IA</h2>
+        <p id="ia-texto" class="ia-texto">Pulsa el botón para que el modelo de lenguaje explique la previsión de esta búsqueda.</p>
+        <button id="boton-explicar" class="boton boton-sec" type="button">Explicar con IA</button>
+        <p class="nota" id="ia-proveedor"></p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ Estación ============ -->
+  <section id="vista-estacion" class="vista" role="tabpanel">
+    <form id="form-estacion" class="filtros">
+      <label class="campo"><span>Id de la estación</span>
+        <input id="f-estacion" inputmode="numeric" placeholder="p. ej. 12145" autocomplete="off"></label>
+      <label class="campo"><span>Carburante del gráfico</span>
+        <select id="f-carb-est"></select></label>
+      <button class="boton" type="submit">Ver</button>
+    </form>
+
+    <p class="aviso" id="estacion-aviso" role="status">Elige una gasolinera en «Buscar» o escribe su id.</p>
+
+    <div id="estacion-detalle" hidden>
+      <div class="estacion-cab">
+        <h2 id="est-nombre"></h2>
+        <p id="est-lugar" class="sub"></p>
+      </div>
+      <div id="est-prevision" class="tarjetas"></div>
+      <div class="panel">
+        <h3 id="grafico-titulo">Precio de los últimos días</h3>
+        <div id="grafico" class="grafico"></div>
+      </div>
+      <div class="panel">
+        <h3>Histórico (€/l)</h3>
+        <div class="tabla-envoltura">
+          <table class="tabla" id="tabla-historial"><thead></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Modelo y estado ============ -->
+  <section id="vista-estado" class="vista" role="tabpanel">
+    <div class="dos-col dos-col-igual">
+      <div class="panel">
+        <h2>Estado del servicio</h2>
+        <ul id="checks" class="checks"></ul>
+        <dl id="estado-datos" class="datos"></dl>
+      </div>
+      <div class="panel">
+        <h2>Modelo</h2>
+        <div class="tabla-envoltura">
+          <table class="tabla" id="tabla-modelo">
+            <thead><tr><th>Modelo</th><th class="num">MAE (cts)</th><th class="num">RMSE (cts)</th><th class="num">Acierto dirección</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <dl id="modelo-datos" class="datos"></dl>
+      </div>
+    </div>
+    <p class="nota">API documentada en <a href="/docs">/docs</a> · estado en JSON en <a href="/health">/health</a></p>
+  </section>
+</main>
+
+<footer class="pie">Proyecto DSIA · Comillas ICAI · Datos: API del Ministerio (precios), FRED (Brent) y BCE (EUR/USD)</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

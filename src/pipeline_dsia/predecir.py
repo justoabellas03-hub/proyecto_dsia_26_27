@@ -4,6 +4,7 @@ Secciones:
     1. Predicción (ejecutar_prediccion): precio de mañana de cada estación y carburante,
        con la explicación del cliente de IA.
     2. Consulta (ejecutar_consulta): precio previsto por estación, municipio o provincia.
+       Las funciones de esta sección las usa también la API (api.py).
 """
 
 import logging
@@ -179,6 +180,17 @@ COLUMNAS_ESTACION = ["id", "rotulo", "municipio", "provincia", "carburante",
                      "precio_hoy", "variacion_prevista", "precio_previsto"]
 
 
+def cargar_predicciones(fichero: Path = PREDICCIONES_POR_DEFECTO) -> pd.DataFrame:
+    """Lee las predicciones guardadas por 'predecir' (el id de la estación como texto).
+
+    La usan el comando 'consultar' y la API. DataLoadError si el fichero no existe.
+    """
+    fichero = Path(fichero)
+    if not fichero.exists():
+        raise DataLoadError(f"No existe {fichero}: ejecuta antes 'python -m pipeline_dsia predecir'")
+    return pd.read_csv(fichero, dtype={"id": str})
+
+
 def normalizar(texto: str) -> str:
     """Mayúsculas y sin tildes, para que 'córdoba', 'Cordoba' y 'CÓRDOBA' sean lo mismo."""
     sin_tildes = unicodedata.normalize("NFD", str(texto))
@@ -228,12 +240,11 @@ def ejecutar_consulta(provincia: str | None = None, municipio: str | None = None
 
     Códigos de salida: 0 correcto · 1 ninguna estación coincide · 2 no hay predicciones.
     """
-    fichero = Path(fichero)
-
-    if not fichero.exists():
-        print(f"No existe {fichero}: ejecuta antes 'python -m pipeline_dsia predecir'")
+    try:
+        predicciones = cargar_predicciones(fichero)
+    except DataLoadError as exc:
+        print(exc)
         return 2
-    predicciones = pd.read_csv(fichero, dtype={"id": str})
 
     filas = filtrar(predicciones, provincia, municipio, rotulo, estacion, carburante)
     if filas.empty:

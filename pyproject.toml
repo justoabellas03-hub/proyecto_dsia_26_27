@@ -14,6 +14,8 @@ dependencies = [
     "requests>=2.34.2",
     "scikit-learn>=1.5",
     "huggingface-hub>=0.28",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
 ]
 
 [build-system]

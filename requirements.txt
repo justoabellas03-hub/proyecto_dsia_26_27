@@ -7,7 +7,10 @@ requests>=2.34.2
 scikit-learn>=1.5
 huggingface-hub>=0.28
 ipykernel>=7.4.0
+fastapi>=0.115
+uvicorn>=0.30
 
 # Desarrollo
 pytest>=9.1.1
 pytest-cov>=7.1.0
+httpx2               # lo necesita el TestClient de FastAPI (ya llega con huggingface-hub)

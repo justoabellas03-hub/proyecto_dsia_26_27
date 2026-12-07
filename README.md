@@ -1,12 +1,14 @@
 # Predicción de precios de carburantes en España
 
-Trabajo de la asignatura **Desarrollo de Soluciones de IA (DSIA) 2026-2027** (Proyectos I y II; base
-del Trabajo Final).
+Trabajo de la asignatura **Desarrollo de Soluciones de IA (DSIA) 2026-2027** (Proyectos I, II y III,
+el Trabajo Final).
 
 Cada día el pipeline descarga el precio de los carburantes de todas las gasolineras de España,
 el precio del petróleo Brent y el cambio euro/dólar. Con ese histórico, un modelo de
 **scikit-learn** predice cuánto variará mañana el precio de cada carburante en cada estación, y un
-modelo de **Hugging Face** redacta la previsión en lenguaje natural.
+modelo de **Hugging Face** redacta la previsión en lenguaje natural. Una **API (FastAPI)** y una
+**página web** permiten buscar gasolineras, ver su histórico y la previsión de mañana, y vigilar el
+estado del servicio y del modelo.
 
 ```text
 Ministerio + FRED + BCE ─► ingesta ─► contrato de datos ─► historico/
@@ -19,6 +21,9 @@ Ministerio + FRED + BCE ─► ingesta ─► contrato de datos ─► historico
                                                 │
                                                 ▼
                         data/predicciones.csv ─► explicación (Hugging Face o mock)
+                                │
+                                ▼
+                        API (FastAPI) ─► página web (buscar · estación · modelo y estado)
 ```
 
 | Documento | Contenido |
@@ -81,6 +86,7 @@ uv run python -m pipeline_dsia consultar --provincia sevilla --carburante gasole
 | `predecir` | Aplica el modelo al último día y explica el resultado | `data/predicciones.csv`, `data/informe_prediccion.md` |
 | `consultar` | Muestra el precio previsto por estación, municipio, provincia, marca o carburante | (por pantalla) |
 | `metricas` | Métricas descriptivas del día (Proyecto I) | `data/gasolineras_metricas.csv` |
+| `web` | Arranca la API y la página web en http://127.0.0.1:8000 | `logs/api.log` |
 
 Todos son subcomandos de `python -m pipeline_dsia` y aceptan `--help`. Los logs se escriben por pantalla y en `logs/`.
 
@@ -96,6 +102,59 @@ uv run python -m pipeline_dsia consultar --rotulo repsol --provincia valencia --
 Los filtros se combinan y no distinguen tildes ni mayúsculas. Lee `data/predicciones.csv`, así
 que antes hay que ejecutar `predecir`. Códigos de salida: `0` correcto · `1` ninguna estación
 coincide · `2` no hay predicciones.
+
+## API y página web (Proyecto III)
+
+```bash
+uv run python -m pipeline_dsia predecir     # solo si aún no existe data/predicciones.csv
+uv run python -m pipeline_dsia web          # http://127.0.0.1:8000 · documentación en /docs
+```
+
+La API (`src/pipeline_dsia/api.py`) no calcula nada nuevo: lee lo que deja el pipeline
+(`data/predicciones.csv`, `historico/` y `models/`) y reutiliza las funciones de `predecir.py`,
+`historico.py` e `ia.py`. Si el pipeline diario actualiza los ficheros, la API los vuelve a leer
+sin reiniciarse.
+
+| Ruta | Qué devuelve |
+| --- | --- |
+| `GET /` | Página web: **Buscar** (filtros), **Estación** (histórico y previsión) y **Modelo y estado** |
+| `GET /health` | `ok` o `degraded`, con los checks: predicciones, modelo, histórico y datos recientes (≤ 3 días) |
+| `GET /api/opciones` | Provincias, municipios de una provincia, carburantes y marcas (para los desplegables) |
+| `GET /api/predicciones` | Previsión de mañana con los filtros de `consultar`: `provincia`, `municipio`, `rotulo`, `carburante`, `top`, `exacto` |
+| `GET /api/estaciones/{id}` | Datos de una estación, su previsión por carburante y los precios de los últimos `dias` (máx. 21) |
+| `GET /api/modelo` | Métricas de test, hiperparámetros, variables y fechas del último entrenamiento |
+| `POST /api/explicar` | Explicación en lenguaje natural de las estaciones filtradas; `proveedor` dice si es `hf` o `mock` |
+| `GET /docs` | Documentación interactiva (Swagger), generada por FastAPI |
+
+```bash
+curl http://127.0.0.1:8000/health
+curl "http://127.0.0.1:8000/api/predicciones?provincia=madrid&municipio=madrid&exacto=true&carburante=gasolina_95&top=5"
+curl http://127.0.0.1:8000/api/estaciones/12145
+curl -X POST http://127.0.0.1:8000/api/explicar -H "Content-Type: application/json" -d '{"provincia": "madrid", "carburante": "gasoleo_a"}'
+```
+
+En PowerShell usa `curl.exe` en lugar de `curl`; el `POST` es más cómodo de probar desde `/docs`
+(botón *Try it out*).
+
+La página web pide todo a estas rutas con `fetch` (`src/pipeline_dsia/web/app.js`): lo que se ve
+en el navegador es la respuesta real de la API.
+
+**Errores.** Todos tienen la misma forma, `{"error", "detalle", "request_id"}`, y nunca incluyen
+trazas internas:
+
+| Código | `error` | Cuándo |
+| --- | --- | --- |
+| 404 | `no_encontrado` | La estación no existe, o ninguna estación coincide con los filtros de `/api/explicar` |
+| 422 | `peticion_no_valida` | Parámetro no válido (p. ej. `carburante=diesel` o `top=0`) |
+| 503 | `sin_datos` / `sin_modelo` | Falta `data/predicciones.csv` o el modelo: el detalle dice qué comando ejecutar |
+| 500 | `error_interno` | Error inesperado: la traza queda en `logs/api.log` con el mismo `request_id` |
+
+**Logs.** Cada petición deja una línea en `logs/api.log` (y por pantalla) con el método, la ruta,
+el código, lo que ha tardado y su `request_id`, que también se devuelve en la cabecera `X-Request-ID`.
+
+**Fallo controlado (demo).** Renombra `data/predicciones.csv`: `/health` pasa a `degraded`,
+`/api/predicciones` responde `503` con el comando que lo arregla y el log registra el aviso. Al
+volver a ejecutar `predecir`, todo vuelve a `ok` sin reiniciar la API.
 
 ### Configuración
 
@@ -221,11 +280,11 @@ cuanto se encienda.
 mano (botón *Run workflow*); si la ingesta falla, continúa con el último histórico y deja un aviso.
 `.github/workflows/ci.yml` ejecuta los tests de las partes A y B en cada push y pull request.
 
-## Qué se ampliará en el Proyecto III
+## Próximos pasos
 
-- **API** (FastAPI): `/predict` sobre `predecir_manana()` y los filtros de `ejecutar_consulta()` (`predecir.py`), y `/analyze` sobre `ClienteIA.explicar()`.
-- **Monitorización**: comparar cada día la predicción de ayer con el precio real y vigilar el error.
-- **Despliegue** de la API y reentrenamiento cuando el error supere un umbral.
+- **Despliegue** de la API y la web (pendiente de documentar aquí: URL, build, arranque y vuelta atrás).
+- **Monitorización del error real**: comparar cada día la predicción de ayer con el precio real.
+- Reentrenamiento cuando el error supere un umbral.
 - Nuevas variables: marca (clasificada), régimen fiscal y festivos.
 
 ## Estructura
@@ -236,7 +295,7 @@ mano (botón *Run workflow*); si la ingesta falla, continúa con el último hist
 └── pipeline_diario.yml # ingesta → entrenar → predecir, cada día
 parte_a/ejercicio_ventas/ # parte A: pipeline de ventas (ver su README)
 src/pipeline_dsia/
-├── __main__.py     # línea de comandos: un subcomando por paso (metricas, ingesta, entrenar, predecir, consultar)
+├── __main__.py     # línea de comandos: un subcomando por paso (metricas, ingesta, entrenar, predecir, consultar, web)
 ├── config.py       # constantes (URL, columnas, rangos), excepciones, variables de entorno (.env) y logs
 ├── loader.py       # descargas con reintentos: API del Ministerio, Brent (FRED) y EUR/USD (BCE)
 ├── validator.py    # contrato de datos (pydantic) de una estación y validación
@@ -244,7 +303,9 @@ src/pipeline_dsia/
 ├── historico.py    # almacén histórico (un fichero por día), ingesta diaria y backfill
 ├── modelo.py       # features, modelo sklearn (validación temporal, búsqueda, métricas, joblib) y entrenamiento
 ├── predecir.py     # inferencia + explicación, y consulta de las predicciones
-└── ia.py           # cliente de IA: contratos, mock y Hugging Face
+├── ia.py           # cliente de IA: contratos, mock y Hugging Face
+├── api.py          # API (FastAPI): rutas, errores, logs con request_id y caché de los ficheros
+└── web/            # página web que consume la API: index.html, app.js y estilos.css
 test/
 ├── conftest.py            # estaciones, respuesta de la API e histórico sintético inventados
 ├── test_cli.py            # subcomandos y opciones de la línea de comandos
@@ -255,11 +316,12 @@ test/
 ├── test_modelo.py         # features y modelo: incluye guardar → cargar → predecir
 ├── test_predecir.py       # consulta de las predicciones
 ├── test_ia.py             # mock y cliente HF simulado
+├── test_api.py            # rutas de la API, errores, /health, página web y comando web
 └── test_integration.py    # integración: métricas de principio a fin e histórico → entrenar → predecir
 models/                     # modelo entrenado, métricas e informe
 historico/                  # datos diarios (los genera la ingesta)
 docs/DEFENSA.md             # explicación detallada de las decisiones
-docs/PIPELINE.md            # diagrama del pipeline (Mermaid) y tabla de etapas
+docs/DiagramaPipeline.drawio # diagrama del pipeline (draw.io)
 LICENSE                     # licencia MIT
 ```
 
@@ -360,6 +422,8 @@ Ningún test necesita conexión a internet (salvo `hf_real`, que se salta si no 
 - El modelo se prueba con un histórico sintético (`crear_historico_sintetico` en `conftest.py`),
   incluida la carga del modelo guardado y la inferencia.
 - El cliente de IA se prueba con el mock y con un cliente de Hugging Face simulado.
+- La API se prueba con el `TestClient` de FastAPI sobre ficheros temporales: contrato de cada
+  ruta, filtros, `422`/`404`/`503`/`500`, `request_id`, `/health` degradado y la página web.
 
 Los tests de las dos partes se ejecutan en GitHub Actions en cada push y pull request
 (`.github/workflows/ci.yml`).
