@@ -330,42 +330,42 @@ function pintarGrafico(e, carburante) {
 
   // Rejilla y eje Y (líneas finas y discretas)
   for (let v = yMin; v <= yMax + paso / 2; v += paso) {
-    svg.append(svgEl("line", { x1: m.izquierda, x2: W - m.derecha, y1: y(v), y2: y(v), stroke: "#E3E6EF", "stroke-width": 1 }));
-    svg.append(svgEl("text", { x: m.izquierda - 10, y: y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "#5A6388" }, numero(v, 3)));
+    svg.append(svgEl("line", { x1: m.izquierda, x2: W - m.derecha, y1: y(v), y2: y(v), stroke: "#E4E9F1", "stroke-width": 1 }));
+    svg.append(svgEl("text", { x: m.izquierda - 10, y: y(v) + 4, "text-anchor": "end", "font-size": 12, fill: "#56627A" }, numero(v, 3)));
   }
   // Eje X: de derecha a izquierda ("mañana" siempre), saltando las fechas que se pisarían
   let ultimaX = Infinity;
   for (const p of [...puntos].reverse()) {
     if (ultimaX - x(p.fecha) < 56) continue;
     ultimaX = x(p.fecha);
-    svg.append(svgEl("text", { x: x(p.fecha), y: H - 12, "text-anchor": "middle", "font-size": 12, fill: "#5A6388" },
+    svg.append(svgEl("text", { x: x(p.fecha), y: H - 12, "text-anchor": "middle", "font-size": 12, fill: "#56627A" },
       p.previsto ? "mañana" : fechaCorta(p.fecha)));
   }
 
   // Línea de los precios reales y tramo previsto
   const ruta = reales.map((p, i) => `${i ? "L" : "M"}${x(p.fecha).toFixed(1)},${y(p.valor).toFixed(1)}`).join(" ");
-  svg.append(svgEl("path", { d: ruta, fill: "none", stroke: "#273877", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  svg.append(svgEl("path", { d: ruta, fill: "none", stroke: "#14284B", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
   const ultimo = reales[reales.length - 1];
   const manana = puntos[puntos.length - 1];
   if (manana.previsto) {
     svg.append(svgEl("line", { x1: x(ultimo.fecha), y1: y(ultimo.valor), x2: x(manana.fecha), y2: y(manana.valor),
-      stroke: "#273877", "stroke-width": 2, "stroke-dasharray": "5 4", "stroke-linecap": "round" }));
+      stroke: "#F26A1B", "stroke-width": 2, "stroke-dasharray": "5 4", "stroke-linecap": "round" }));
   }
   for (const p of reales) {
-    svg.append(svgEl("circle", { cx: x(p.fecha), cy: y(p.valor), r: 4, fill: "#273877", stroke: "#FFFFFF", "stroke-width": 2 }));
+    svg.append(svgEl("circle", { cx: x(p.fecha), cy: y(p.valor), r: 4, fill: "#14284B", stroke: "#FFFFFF", "stroke-width": 2 }));
   }
   if (manana.previsto) {
-    svg.append(svgEl("circle", { cx: x(manana.fecha), cy: y(manana.valor), r: 5, fill: "#FFFFFF", stroke: "#273877", "stroke-width": 2 }));
+    svg.append(svgEl("circle", { cx: x(manana.fecha), cy: y(manana.valor), r: 5, fill: "#FFFFFF", stroke: "#F26A1B", "stroke-width": 2.5 }));
   }
   // Etiqueta directa al final de la línea
   const final = manana;
-  svg.append(svgEl("text", { x: x(final.fecha) + 12, y: y(final.valor) - 2, "font-size": 14, "font-weight": 700, fill: "#2B3358" },
+  svg.append(svgEl("text", { x: x(final.fecha) + 12, y: y(final.valor) - 2, "font-size": 14, "font-weight": 700, fill: "#1F2D47" },
     `${numero(final.valor, 3)} €/l`));
-  svg.append(svgEl("text", { x: x(final.fecha) + 12, y: y(final.valor) + 15, "font-size": 12, fill: "#5A6388" },
+  svg.append(svgEl("text", { x: x(final.fecha) + 12, y: y(final.valor) + 15, "font-size": 12, fill: "#56627A" },
     final.previsto ? "mañana (previsto)" : fecha(final.fecha)));
 
   // Interacción: línea vertical que se engancha a la fecha más cercana + tooltip
-  const cruz = svgEl("line", { y1: m.arriba, y2: H - m.abajo, stroke: "#A9AFC6", "stroke-width": 1, visibility: "hidden" });
+  const cruz = svgEl("line", { y1: m.arriba, y2: H - m.abajo, stroke: "#A7B1C4", "stroke-width": 1, visibility: "hidden" });
   const zona = svgEl("rect", { x: m.izquierda - 20, y: 0, width: W - m.izquierda - m.derecha + 40, height: H, fill: "transparent" });
   svg.append(cruz, zona);
   const tooltip = el("div", { class: "tooltip", hidden: true });
