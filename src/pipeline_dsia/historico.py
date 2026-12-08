@@ -113,6 +113,7 @@ def cargar_mercados(carpeta: Path = CARPETA_HISTORICO) -> pd.DataFrame:
 
 PAUSA_BACKFILL = 2.0   # segundos entre días, para no saturar el servicio del Ministerio
 MAX_FALLOS_SEGUIDOS = 3 # días seguidos fallidos a partir de los cuales el backfill se detiene
+DIAS_RECUPERAR = 14     # la ingesta diaria rellena sola los huecos de las dos últimas semanas
 
 
 def url_dia(dia: date) -> str:
@@ -157,9 +158,32 @@ def backfill(desde: date, hasta: date, carpeta: Path, pausa: float = PAUSA_BACKF
     return ok, fallidos
 
 
+def recuperar_huecos(hoy: date, carpeta: Path = CARPETA_HISTORICO, pausa: float | None = None) -> tuple[int, int]:
+    """Descarga los días que falten en las últimas DIAS_RECUPERAR jornadas.
+
+    Cubre los días en que el Ministerio no respondió o el ordenador estaba apagado:
+    en cuanto el servicio vuelve, la ingesta diaria los recupera sin hacer nada a mano.
+    No va más atrás del primer día del histórico. Devuelve (días guardados, días fallidos).
+    """
+    guardados = dias_guardados(carpeta)
+    if not guardados:
+        return 0, 0
+    desde = max(hoy - timedelta(days=DIAS_RECUPERAR), min(guardados))
+    ayer = hoy - timedelta(days=1)
+    faltan = [desde + timedelta(d) for d in range((ayer - desde).days + 1)
+              if desde + timedelta(d) not in guardados]
+    if not faltan:
+        return 0, 0
+    log.info("Faltan %d días de las dos últimas semanas (%s): se intentan recuperar",
+             len(faltan), ", ".join(f"{d:%d/%m}" for d in faltan))
+    return backfill(faltan[0], ayer, carpeta, PAUSA_BACKFILL if pausa is None else pausa)
+
+
 def ejecutar_ingesta(desde: date | None = None, carpeta: Path = CARPETA_HISTORICO,
                      sin_mercados: bool = False) -> int:
     """Precios del día (o backfill desde `desde` hasta ayer) y datos de mercado → histórico.
+
+    La ingesta del día también recupera los huecos de las dos últimas semanas (recuperar_huecos).
 
     Códigos de salida: 0 correcto · 1 ninguna estación válida · 2 error al descargar.
     """
@@ -184,6 +208,9 @@ def ejecutar_ingesta(desde: date | None = None, carpeta: Path = CARPETA_HISTORIC
         except ValidationError as exc:
             log.error("Validación fallida: %s", exc)
             return 1
+        recuperados, fallidos = recuperar_huecos(hoy, carpeta)
+        if recuperados or fallidos:
+            log.info("Huecos: %d días recuperados, %d sin poder recuperar", recuperados, fallidos)
 
     # 2. Mercados: FRED y BCE devuelven toda la serie, así que se reescribe entera
     if not sin_mercados:

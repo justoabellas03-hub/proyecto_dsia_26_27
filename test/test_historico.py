@@ -1,6 +1,6 @@
 """Tests del almacén histórico y de la ingesta (carpetas temporales, descargas simuladas)."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
@@ -157,3 +157,45 @@ def test_backfill_se_detiene_si_el_servicio_no_responde(monkeypatch, tmp_path):
     ok, fallidos = historico.backfill(date(2026, 8, 1), date(2026, 11, 11), tmp_path, pausa=0)
     assert (ok, fallidos) == (0, 3)                         # no insiste con los 103 días
     assert len(urls) == 3
+
+
+def test_la_ingesta_diaria_recupera_los_huecos(monkeypatch, tmp_path, respuesta_api):
+    hoy = date.today()
+    carpeta = tmp_path / "h"
+    for dias_atras in (5, 2):                               # faltan hace 4, 3 y 1 días
+        guardar_dia(preparar_estaciones(respuesta_api)[0], hoy - timedelta(days=dias_atras), carpeta)
+    urls = []
+    monkeypatch.setattr(historico, "cargar_datos", lambda url: urls.append(url) or respuesta_api)
+    monkeypatch.setattr(historico, "descargar_mercados", mercados_falsos)
+    monkeypatch.setattr(historico, "PAUSA_BACKFILL", 0)
+
+    assert cli.main(["ingesta", "--carpeta", str(carpeta)]) == 0
+    assert dias_guardados(carpeta) == {hoy - timedelta(days=d) for d in range(6)}
+    assert len(urls) == 4                                   # hoy + los 3 huecos
+
+
+def test_recuperar_huecos_no_va_mas_alla_de_dos_semanas_ni_antes_del_primer_dia(monkeypatch, tmp_path, respuesta_api):
+    hoy = date.today()
+    monkeypatch.setattr(historico, "cargar_datos", lambda url: respuesta_api)
+    guardar_dia(preparar_estaciones(respuesta_api)[0], hoy - timedelta(days=40), tmp_path / "viejo")
+    assert historico.recuperar_huecos(hoy, tmp_path / "viejo", pausa=0) == (historico.DIAS_RECUPERAR, 0)
+    guardar_dia(preparar_estaciones(respuesta_api)[0], hoy - timedelta(days=2), tmp_path / "nuevo")
+    assert historico.recuperar_huecos(hoy, tmp_path / "nuevo", pausa=0) == (1, 0)    # solo ayer
+    assert historico.recuperar_huecos(hoy, tmp_path / "vacio", pausa=0) == (0, 0)
+
+
+def test_si_el_ministerio_sigue_caido_los_huecos_no_rompen_la_ingesta(monkeypatch, tmp_path, respuesta_api):
+    hoy = date.today()
+    carpeta = tmp_path / "h"
+    guardar_dia(preparar_estaciones(respuesta_api)[0], hoy - timedelta(days=5), carpeta)
+
+    def solo_hoy(url):
+        if "Hist" in url:
+            raise DataLoadError("503")
+        return respuesta_api
+
+    monkeypatch.setattr(historico, "cargar_datos", solo_hoy)
+    monkeypatch.setattr(historico, "descargar_mercados", mercados_falsos)
+    monkeypatch.setattr(historico, "PAUSA_BACKFILL", 0)
+    assert cli.main(["ingesta", "--carpeta", str(carpeta)]) == 0      # el día de hoy sí se guarda
+    assert hoy in dias_guardados(carpeta)
