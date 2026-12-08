@@ -212,6 +212,9 @@ historico/
   también con una fecha para el backfill.
 - **Idempotente.** Un fichero por día: repetir un día lo sobrescribe y el backfill se salta los
   días que ya existen. Si un día del backfill falla, se registra y se sigue con el resto.
+- **Recupera los huecos sola.** La ingesta diaria, después de guardar el día, intenta descargar
+  los días que falten de las dos últimas semanas (el Ministerio no respondió o el ordenador estaba
+  apagado). Si el servicio sigue caído, lo deja para el día siguiente sin que falle la ingesta.
 - **Robustez.** Cada descarga se reintenta 3 veces con espera creciente. Los logs van por pantalla y
   a `logs/ingesta.log`.
 - **Mercados sin información del futuro.** Brent y EUR/USD no publican en fin de semana ni
@@ -263,26 +266,79 @@ Programador de tareas de Windows: `scripts/pipeline_local.ps1` lanza `python -m 
 (ingesta → entrenar los lunes → predecir → métricas), guarda `historico/` y `models/` con un commit
 y hace push. El registro queda en `logs/pipeline_local.log`.
 
+El script está preparado para cómo se usa un portátil:
+
+- **Espera a tener red** (hasta 10 minutos): al encender o despertar el ordenador, la conexión tarda
+  en llegar y antes fallaban la descarga y el `git pull` con *Could not resolve host*.
+- **Git nunca abre un editor** (`--no-edit`): en una tarea programada nadie lo cierra y el merge se
+  quedaba a medias, bloqueando las sincronizaciones siguientes. Si `git pull` tiene conflictos, deshace
+  el merge, sigue con el pipeline y no hace push hasta que se resuelva a mano.
+- **Termina con el código del pipeline**, así la columna *Último resultado* del Programador de tareas
+  muestra si algún paso ha fallado.
+
 Para registrar la tarea (PowerShell, una sola vez):
 
 ```powershell
 $script = "$PWD\scripts\pipeline_local.ps1"
 $accion = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
 $cuando = New-ScheduledTaskTrigger -Daily -At 9:00
-$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable
+$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
 Register-ScheduledTask -TaskName "Pipeline DSIA" -Action $accion -Trigger $cuando -Settings $ajustes
 ```
 
-`-StartWhenAvailable` hace que, si el ordenador estaba apagado a esa hora, la tarea se lance en
-cuanto se encienda.
+- `-StartWhenAvailable`: si el ordenador estaba apagado a esa hora, la tarea se lanza al encenderlo.
+- `-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries`: por defecto Windows no lanza la tarea con
+  el portátil a batería, y la corta si se desenchufa a mitad.
+- `-ExecutionTimeLimit 1 h`: si algo se queda colgado, se corta y no bloquea la del día siguiente.
+
+Para comprobar cuándo se ejecutó por última vez y con qué resultado (0 = todo bien):
+
+```powershell
+Get-ScheduledTaskInfo -TaskName "Pipeline DSIA" | Format-List LastRunTime, LastTaskResult, NextRunTime, NumberOfMissedRuns
+```
 
 **GitHub Actions.** `.github/workflows/pipeline_diario.yml` hace lo mismo, pero solo se lanza a
 mano (botón *Run workflow*); si la ingesta falla, continúa con el último histórico y deja un aviso.
 `.github/workflows/ci.yml` ejecuta los tests de las partes A y B en cada push y pull request.
 
+## Despliegue (Render)
+
+**URL pública:** `https://<nombre-del-servicio>.onrender.com` · documentación de la API en `/docs`
+
+La API y la web se despliegan como un único *web service* gratuito de Render, configurado en
+[`render.yaml`](render.yaml). Render detecta `uv.lock` y usa uv, y toma la versión de Python de
+`.python-version` (3.12).
+
+| Paso | Comando | Qué hace |
+| --- | --- | --- |
+| Build | `uv sync --locked --no-dev && uv run --no-sync python -m pipeline_dsia predecir` | Instala las dependencias exactas de `uv.lock` (sin las de desarrollo) y genera `data/predicciones.csv` con el modelo y el histórico del repositorio, sin internet ni secretos |
+| Arranque | `uv run --no-sync python -m pipeline_dsia web --host 0.0.0.0` | Arranca uvicorn en el puerto que da Render (variable `PORT`) |
+| Health check | `/health` | Render solo pasa el tráfico a la versión nueva si responde 200 |
+
+Variables de entorno: solo `AI_PROVIDER=mock`. Para usar Hugging Face, `AI_PROVIDER=hf` y
+`HF_TOKEN` como secreto en el panel de Render (nunca en el repositorio).
+
+**Datos actualizados.** El despliegue automático está activado: cada push a `main`, también el del
+pipeline diario del portátil, vuelve a desplegar y el build recalcula las predicciones.
+
+**Comprobar un despliegue** (también sirve en local con `http://127.0.0.1:8000`):
+
+```bash
+uv run python scripts/smoke_test.py https://<nombre-del-servicio>.onrender.com
+```
+
+Prueba `/health`, la página, una búsqueda, la ficha de una estación, la explicación con IA y los
+errores controlados (422 y 404). Termina con código 0 si todo está bien.
+
+**Volver a una versión anterior.** En el panel de Render, *Events*, botón *Rollback* del despliegue
+bueno; o en Git, `git revert <commit>` y push. Las versiones entregadas llevan etiqueta (`v1.0.0`).
+
+**Limitaciones del plan gratuito.** El servicio se duerme tras 15 minutos sin visitas y la primera
+petición tarda alrededor de un minuto en despertarlo; tiene 512 MB de RAM y un disco efímero, que
+aquí no importa porque los datos vienen del repositorio en cada despliegue.
+
 ## Próximos pasos
 
-- **Despliegue** de la API y la web (pendiente de documentar aquí: URL, build, arranque y vuelta atrás).
 - **Monitorización del error real**: comparar cada día la predicción de ayer con el precio real.
 - Reentrenamiento cuando el error supere un umbral.
 - Nuevas variables: marca (clasificada), régimen fiscal y festivos.
@@ -322,6 +378,9 @@ models/                     # modelo entrenado, métricas e informe
 historico/                  # datos diarios (los genera la ingesta)
 docs/DEFENSA.md             # explicación detallada de las decisiones
 docs/DiagramaPipeline.drawio # diagrama del pipeline (draw.io)
+scripts/pipeline_local.ps1  # pipeline diario en el portátil (Programador de tareas)
+scripts/smoke_test.py       # prueba rápida de la API y la web desplegadas
+render.yaml                 # despliegue en Render
 LICENSE                     # licencia MIT
 ```
 

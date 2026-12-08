@@ -1,0 +1,21 @@
+# Despliegue en Render (plan gratuito): la API y la página web en un solo servicio.
+#
+# Render detecta uv.lock y usa uv; la versión de Python sale de .python-version (3.12).
+# El build genera data/predicciones.csv con el modelo y el histórico que ya están en el
+# repositorio (data/ no se sube a Git), así que no necesita internet ni secretos.
+# Cada push a main (también el del pipeline diario) vuelve a desplegar con los datos nuevos.
+
+services:
+  - type: web
+    name: carburantes-dsia
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: uv sync --locked --no-dev && uv run --no-sync python -m pipeline_dsia predecir
+    startCommand: uv run --no-sync python -m pipeline_dsia web --host 0.0.0.0
+    healthCheckPath: /health
+    envVars:
+      - key: AI_PROVIDER          # mock: sin token ni red; 'hf' + HF_TOKEN para usar Hugging Face
+        value: mock
