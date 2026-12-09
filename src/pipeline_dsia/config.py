@@ -21,16 +21,14 @@ from pathlib import Path
 # 1. Constantes
 # ======================================================================================
 
-URL_API = (
-    "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/"
-    "PreciosCarburantes/EstacionesTerrestres/"
-)
+# Servicio REST de precios del Ministerio. En 2026 cambió de dirección: el host antiguo
+# (sedeaplicaciones.minetur.gob.es) responde 503; las rutas y el formato son los mismos.
+HOST_API = "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/"
+
+URL_API = HOST_API + "PreciosCarburantes/EstacionesTerrestres/"
 
 # Precios de un día pasado: se añade la fecha en formato dd-mm-aaaa al final
-URL_API_HIST = (
-    "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/"
-    "PreciosCarburantes/EstacionesTerrestresHist/"
-)
+URL_API_HIST = HOST_API + "PreciosCarburantes/EstacionesTerrestresHist/"
 
 # --- Fuentes externas (mercados) ---
 # Brent (USD/barril), serie DCOILBRENTEU de FRED: CSV con todo el histórico, sin clave

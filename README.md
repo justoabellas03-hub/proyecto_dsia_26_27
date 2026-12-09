@@ -43,7 +43,7 @@ predicción diaria.
 
 | Fuente | Qué aporta | Origen | Condiciones de uso |
 | --- | --- | --- | --- |
-| [Precio de carburantes en las gasolineras españolas](https://datos.gob.es/es/catalogo/e05068001-precio-de-carburantes-en-las-gasolineras-espanolas) | Precio de cada carburante en cada estación | Ministerio, servicio REST ([ayuda](https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help)) | Datos abiertos del sector público; ver las condiciones de reutilización en la ficha del catálogo |
+| [Precio de carburantes en las gasolineras españolas](https://datos.gob.es/es/catalogo/e05068001-precio-de-carburantes-en-las-gasolineras-espanolas) | Precio de cada carburante en cada estación | Ministerio, servicio REST ([ayuda](https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help)); en 2026 pasó de `sedeaplicaciones.minetur.gob.es`, que ahora responde 503, a `energia.serviciosmin.gob.es` | Datos abiertos del sector público; ver las condiciones de reutilización en la ficha del catálogo |
 | [Brent, serie DCOILBRENTEU](https://fred.stlouisfed.org/series/DCOILBRENTEU) | Precio del barril en dólares | U.S. Energy Information Administration, vía FRED | Citar la fuente (EIA / FRED) |
 | [EUR/USD, serie EXR.D.USD.EUR.SP00.A](https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A) | Dólares por euro | Banco Central Europeo | Reutilización libre citando la fuente (BCE) |
 
