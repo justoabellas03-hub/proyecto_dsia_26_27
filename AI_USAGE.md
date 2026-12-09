@@ -72,3 +72,49 @@ No he dado nada por bueno sin probarlo:
   cortaba la conexión desde Python y a veces solo funcionaba con curl; el primer backfill desde
   agosto falló entero y tuve que ir cargando los datos por tramos; y la descarga del Brent desde
   FRED a veces se queda colgada, que es lo que hacía fallar cada día el workflow de GitHub.
+
+## 3. Proyecto III: API, página web y despliegue
+
+En el Proyecto III he vuelto a usar **Claude** (Anthropic, modelo Claude Opus 5.5) como asistente,
+sobre todo en diciembre de 2026. Lo he usado para tres cosas:
+
+- **Conocer Render.** No había desplegado nunca una aplicación. La IA me explicó cómo funciona
+  Render: qué es un *web service*, cómo es el plan gratuito (el servicio se duerme tras 15 minutos
+  sin visitas), los comandos de build y de arranque, el *health check* y el despliegue automático
+  con cada push. Con eso creé yo el servicio en el panel de Render y lo configuré.
+- **Conocer más a fondo FastAPI.** Cómo definir las rutas y validar los parámetros (por ejemplo, que
+  el carburante sea uno de los cuatro válidos o que `top` esté entre 1 y 200), cómo devolver todos
+  los errores con el mismo formato (404, 422, 503 y 500, sin enseñar trazas internas), cómo apuntar
+  cada petición en el log con un `request_id`, cómo servir la página web y sus ficheros, y la
+  documentación automática en `/docs`.
+- **El diseño de la página web.** El HTML de la página (las pestañas Buscar, Estación y Modelo y
+  estado) y la hoja de estilos. Los colores, naranja butano y azul marino, los elegí yo, y le pedí
+  cambios hasta que el naranja tuviera más protagonismo.
+
+Igual que en el Proyecto II, la IA también escribió buena parte del código de esta parte: la API
+(`src/pipeline_dsia/api.py`), el JavaScript que pide los datos a la API (`web/app.js`), sus tests
+(`test/test_api.py`), el `render.yaml` y el script de comprobación `scripts/smoke_test.py`. Y me
+ayudó a encontrar por qué la tarea programada dejó de descargar datos en diciembre: el Ministerio
+había cambiado la dirección de su API.
+
+### Lo que es mío en esta parte
+
+- Qué tenía que enseñar la web: un buscador con filtros, el histórico de cada gasolinera y la
+  predicción del día siguiente (lo pedí así para la maqueta de la presentación).
+- Los colores y el aspecto final.
+- El despliegue en Render: crear el servicio, configurarlo, revisar los logs y arreglar el fallo del
+  primer despliegue (había escrito mal la ruta del *health check*: `/helath`).
+- Revisar los cambios y hacer yo los commits.
+
+### Cómo lo he revisado
+
+| Qué | Verificación | Commit |
+| --- | --- | --- |
+| API y página web | 28 tests nuevos de la API (`test/test_api.py`) y CI en verde | `741caac` |
+| Colores y tarea programada más robusta | Tests y CI en verde; la tarea se ejecuta cada día desde el Programador de tareas | `6d9ef5b` |
+| Despliegue en Render | La web funciona en https://proyecto-carburantes-dsia.onrender.com y `/health` responde 200 en los logs de Render | `26ce02d` |
+| Nueva dirección de la API del Ministerio | La ingesta recuperó sola los 7 días que faltaban; CI en verde | `8a10632` |
+
+No todo lo que propuso la IA era correcto: me dijo que instalara `httpx` para los tests de la API y
+no hacía falta, porque la versión de Starlette que uso trabaja con `httpx2`, que ya venía instalada
+con `huggingface-hub`. Lo comprobamos y lo corregimos.
