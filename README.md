@@ -303,7 +303,20 @@ mano (botón *Run workflow*); si la ingesta falla, continúa con el último hist
 
 ## Despliegue (Render)
 
-**URL pública:** `https://<nombre-del-servicio>.onrender.com` · documentación de la API en `/docs`
+### Cómo acceder
+
+| Qué | Dirección |
+| --- | --- |
+| Página web (buscar, estación, modelo y estado) | https://proyecto-carburantes-dsia.onrender.com |
+| Documentación interactiva de la API (Swagger) | https://proyecto-carburantes-dsia.onrender.com/docs |
+| Estado del servicio en JSON | https://proyecto-carburantes-dsia.onrender.com/health |
+
+Si nadie la ha visitado en los últimos 15 minutos, la primera carga tarda alrededor de un minuto
+(Render despierta el servicio y mientras tanto enseña una página de espera); después va al momento.
+El indicador de la cabecera dice **Servicio OK** o **Servicio degradado**: degradado significa que
+la web funciona con los últimos datos, pero que el último día descargado tiene más de 3 días.
+
+### Configuración del servicio
 
 La API y la web se despliegan como un único *web service* gratuito de Render, configurado en
 [`render.yaml`](render.yaml). Render detecta `uv.lock` y usa uv, y toma la versión de Python de
@@ -324,7 +337,7 @@ pipeline diario del portátil, vuelve a desplegar y el build recalcula las predi
 **Comprobar un despliegue** (también sirve en local con `http://127.0.0.1:8000`):
 
 ```bash
-uv run python scripts/smoke_test.py https://<nombre-del-servicio>.onrender.com
+uv run python scripts/smoke_test.py https://proyecto-carburantes-dsia.onrender.com
 ```
 
 Prueba `/health`, la página, una búsqueda, la ficha de una estación, la explicación con IA y los
@@ -335,7 +348,39 @@ bueno; o en Git, `git revert <commit>` y push. Las versiones entregadas llevan e
 
 **Limitaciones del plan gratuito.** El servicio se duerme tras 15 minutos sin visitas y la primera
 petición tarda alrededor de un minuto en despertarlo; tiene 512 MB de RAM y un disco efímero, que
-aquí no importa porque los datos vienen del repositorio en cada despliegue.
+aquí no importa porque los datos vienen del repositorio en cada despliegue. Cada espacio de
+trabajo tiene 750 horas gratuitas al mes; un servicio despierto todo el mes gasta unas 744.
+
+**Mantenerlo despierto (opcional).** Basta con que algo visite `/health` cada menos de 15 minutos,
+por ejemplo un monitor gratuito de UptimeRobot cada 5 minutos, que además avisa por correo si la web
+se cae. Con un único servicio gratuito en la cuenta, caben las 744 horas del mes.
+
+## Incidencias
+
+### La API del Ministerio cambió de dirección (diciembre de 2026)
+
+- **Síntoma.** Del 3 al 9 de diciembre la ingesta diaria falló todos los días: el servicio de precios
+  respondía `503 Service Unavailable` (y a veces cortaba la conexión segura), también para los días
+  pasados. El pipeline siguió funcionando con el último histórico, así que la web enseñaba la
+  previsión del 3 de diciembre y `/health` marcaba `degraded` (`datos_recientes: false`).
+- **Causa.** El Ministerio trasladó el servicio REST de `sedeaplicaciones.minetur.gob.es`, que ahora
+  responde 503 de forma permanente, a `energia.serviciosmin.gob.es`, con las mismas rutas y el mismo
+  formato. No hubo aviso en el catálogo de datos.gob.es; lo confirmamos porque otros proyectos que
+  usan la misma API documentaban el cambio.
+- **Diagnóstico.** `logs/ingesta.log` y `logs/pipeline_local.log` (503 en cada intento y con cada
+  método de conexión), el aviso de `/health` en la web y el resumen del comando `todo`
+  (`ingesta falló (código 2)`).
+- **Solución.** La dirección está en un solo sitio, `HOST_API` en `config.py`, así que el arreglo fue
+  cambiar una línea. En la primera ingesta con la dirección nueva, `recuperar_huecos` descargó sola
+  los 7 días que faltaban (1 y 3–8 de diciembre) desde el histórico del Ministerio.
+- **Aprendido.** Un `503` que dura días no es una caída puntual: hay que revisar si la fuente ha
+  cambiado. El pipeline no se rompió (siguió prediciendo con los últimos datos y lo avisó), y al
+  volver la fuente se recuperó sin trabajo a mano.
+
+Esa misma semana salieron otros fallos de la tarea programada, que ya están corregidos (ver
+[Automatización](#automatización)): arrancaba sin red al encender el portátil, un `git pull` se quedó
+esperando un editor y dejó un merge a medias, y con los ajustes por defecto Windows no la lanzaba
+con el portátil a batería.
 
 ## Próximos pasos
 

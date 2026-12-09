@@ -322,6 +322,11 @@ predicción será −0,8 céntimos, un valor que en la realidad no ocurrirá. Po
   `curl` del sistema. Se recuerda el que funciona. Nunca se desactiva la verificación del certificado.
 - **El backfill se detiene** tras 3 días seguidos fallidos, en vez de insistir con todos; al
   repetirlo continúa donde se quedó.
+- **La ingesta diaria recupera sola los huecos** de las dos últimas semanas. Se comprobó de verdad:
+  del 3 al 9 de diciembre de 2026 el Ministerio cambió la dirección de su API (la antigua responde
+  503) y el pipeline siguió prediciendo con los últimos datos y avisando en `/health`. Al cambiar
+  `HOST_API` en `config.py` (una línea), la primera ingesta recuperó los 7 días que faltaban.
+  Detalle en el README, sección *Incidencias*.
 - **Excepciones de dominio**: `DataLoadError`, `ValidationError`, `ModelError`, `IAError`.
 - **Códigos de salida** distintos por tipo de fallo, para que GitHub Actions marque el error:
 
