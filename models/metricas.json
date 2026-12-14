@@ -1,5 +1,5 @@
 {
-  "fecha_entrenamiento": "2026-12-07T15:04:37",
+  "fecha_entrenamiento": "2026-12-14T10:22:26",
   "version_sklearn": "1.9.1",
   "features": [
     "carburante",
@@ -24,30 +24,30 @@
   "hiperparametros": {
     "learning_rate": 0.05,
     "max_iter": 100,
-    "max_leaf_nodes": 15
+    "max_leaf_nodes": 31
   },
   "metricas_test": {
     "persistencia": {
-      "mae_cts": 0.7236,
-      "rmse_cts": 1.6258,
+      "mae_cts": 0.6975,
+      "rmse_cts": 1.611,
       "acierto_direccion": 0.0
     },
     "ridge": {
-      "mae_cts": 0.9302,
-      "rmse_cts": 1.5908,
-      "acierto_direccion": 68.5
+      "mae_cts": 0.8619,
+      "rmse_cts": 1.5843,
+      "acierto_direccion": 64.8
     },
     "gradient_boosting": {
-      "mae_cts": 0.8746,
-      "rmse_cts": 1.5066,
-      "acierto_direccion": 86.0
+      "mae_cts": 0.8891,
+      "rmse_cts": 1.5465,
+      "acierto_direccion": 86.1
     }
   },
   "train_desde": "2026-06-08",
-  "train_hasta": "2026-10-25",
-  "test_desde": "2026-10-26",
-  "test_hasta": "2026-11-29",
-  "filas_train": 4696421,
-  "filas_test": 1174312,
-  "fecha_informe": "2026-12-07 15:04"
+  "train_hasta": "2026-11-05",
+  "test_desde": "2026-11-06",
+  "test_hasta": "2026-12-13",
+  "filas_train": 5063747,
+  "filas_test": 1278736,
+  "fecha_informe": "2026-12-14 10:22"
 }
